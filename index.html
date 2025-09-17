@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Film Industry Dashboard</title>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#9aa6b2; --accent:#ff7a59;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071024 0%, #0f1724 100%);color:#e6eef6}
+    .app{display:grid;grid-template-columns:260px 1fr;gap:20px;padding:24px}
+    header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#ffd27a);display:flex;align-items:center;justify-content:center;color:#081225;font-weight:700}
+    .title{font-size:18px;font-weight:600}
+    .search{display:flex;align-items:center;gap:8px}
+    .search input{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:8px 12px;border-radius:8px;color:inherit}
+
+    /* Sidebar */
+    aside{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:18px;border-radius:12px;height:calc(100vh - 96px);overflow:auto}
+    nav .nav-item{display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;color:var(--muted);cursor:pointer}
+    nav .nav-item.active{background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));color:#fff}
+
+    /* Main */
+    main{padding:8px;height:calc(100vh - 96px);overflow:auto}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+    .card h3{margin:0 0 8px 0;font-size:14px;color:var(--muted)}
+    .stat{font-size:22px;font-weight:700}
+
+    /* Table */
+    .table-wrap{margin-top:10px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:10px;padding:12px}
+    table{width:100%;border-collapse:collapse;color:#e6eef6}
+    th,td{padding:10px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.03);font-size:13px}
+    th{color:var(--muted);font-weight:600}
+    tr:hover td{background:rgba(255,255,255,0.01)}
+
+    /* Responsive */
+    @media (max-width:980px){.app{grid-template-columns:1fr} aside{height:auto}.grid{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:640px){.grid{grid-template-columns:1fr}.search{display:none}}
+
+    /* badges & pills */
+    .pill{display:inline-block;padding:6px 10px;border-radius:999px;font-size:12px;background:rgba(255,255,255,0.03)}
+    .btn{background:linear-gradient(90deg,var(--accent),#ffb88c);border:none;padding:8px 12px;border-radius:8px;color:#081225;font-weight:600;cursor:pointer}
+
+    /* modal */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.5)}
+    .modal.show{display:flex}
+    .modal .dialog{width:860px;max-width:95%;background:linear-gradient(180deg,#071428,#081225);border-radius:12px;padding:18px}
+    .movie-poster{width:120px;height:170px;background-size:cover;border-radius:8px;flex-shrink:0}
+    .dialog .meta{display:flex;gap:16px}
+
+    /* mini */
+    .small{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">FI</div>
+        <div>
+          <div class="title">Film Industry Dashboard</div>
+          <div class="small">Box office · Releases · Talent</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center">
+        <div class="search">
+          <input id="globalSearch" placeholder="Search movies, actors, studios..." />
+        </div>
+        <button class="btn" id="addMovieBtn">+ Add Movie</button>
+      </div>
+    </header>
+
+    <aside>
+      <nav>
+        <div class="nav-item active" data-section="overview">Overview</div>
+        <div class="nav-item" data-section="releases">Releases</div>
+        <div class="nav-item" data-section="boxoffice">Box Office</div>
+        <div class="nav-item" data-section="talent">Talent</div>
+        <div class="nav-item" data-section="analytics">Analytics</div>
+        <div style="height:18px"></div>
+        <div class="small">Filters</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="pill" onclick="setFilter('all')">All</button>
+          <button class="pill" onclick="setFilter('released')">Released</button>
+          <button class="pill" onclick="setFilter('upcoming')">Upcoming</button>
+          <button class="pill" onclick="setFilter('indie')">Indie</button>
+        </div>
+      </nav>
+    </aside>
+
+    <main>
+      <!-- top stats -->
+      <section class="grid" id="overviewSection">
+        <div class="card">
+          <h3>Today's Box Office</h3>
+          <div class="stat" id="todayBox">₹ 28,430,000</div>
+          <div class="small">Change vs yesterday: <span id="boxChange">+4.6%</span></div>
+        </div>
+
+        <div class="card">
+          <h3>Top Movie</h3>
+          <div class="stat" id="topMovie">The Last Frame</div>
+          <div class="small">Opening Weekend: ₹112.4M</div>
+        </div>
+
+        <div class="card">
+          <h3>Upcoming Releases</h3>
+          <div class="stat" id="upcomingCount">6</div>
+          <div class="small">Next: Midnight Sun (3 days)</div>
+        </div>
+      </section>
+
+      <!-- charts -->
+      <section style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
+        <div class="card">
+          <h3>Box Office Trend (Last 12 weeks)</h3>
+          <canvas id="boxChart" height="120"></canvas>
+        </div>
+        <div class="card">
+          <h3>Genre Split</h3>
+          <canvas id="genreChart" height="120"></canvas>
+        </div>
+      </section>
+
+      <!-- table -->
+      <section class="card table-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3>Movies</h3>
+          <div class="small">Showing <span id="visibleCount">0</span> of <span id="totalCount">0</span></div>
+        </div>
+        <input id="tableFilter" placeholder="Filter by title or actor" style="width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);margin-bottom:10px;background:transparent;color:inherit" />
+
+        <table id="moviesTable">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Genre</th>
+              <th>Release</th>
+              <th>Studio</th>
+              <th>Box Office</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- modal -->
+  <div class="modal" id="movieModal">
+    <div class="dialog">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 id="modalTitle">Movie details</h3>
+        <button class="btn" onclick="closeModal()">Close</button>
+      </div>
+
+      <div class="meta">
+        <div class="movie-poster" id="modalPoster"></div>
+        <div>
+          <div id="modalInfo"></div>
+          <div style="margin-top:10px"><strong>Cast:</strong> <span id="modalCast"></span></div>
+          <div style="margin-top:6px"><strong>Synopsis:</strong><div id="modalSynopsis" class="small" style="margin-top:6px"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Sample data (in real app you'd fetch from API)
+    const movies = [
+      {id:1,title:'The Last Frame',genre:'Drama',release:'2025-09-10',studio:'Aurora Pictures',box:112400000,poster:'https://picsum.photos/seed/f1/300/450',cast:['Anaya Rao','Milan Roy'],synopsis:'A haunting family drama about memory and cinema.'},
+      {id:2,title:'Midnight Sun',genre:'Romance',release:'2025-09-20',studio:'Solstice Films',box:2400000,poster:'https://picsum.photos/seed/f2/300/450',cast:['Rhea Singh','Karan Patel'],synopsis:'Two strangers meet during an eternal night.'},
+      {id:3,title:'Steel & Stardust',genre:'Sci-Fi',release:'2025-07-18',studio:'Nebula Studios',box:84200000,poster:'https://picsum.photos/seed/f3/300/450',cast:['Vikram Joshi','Lina Park'],synopsis:'A space-western about salvage crews on the rings of Titan.'},
+      {id:4,title:'Kaleidoscope',genre:'Indie',release:'2025-08-02',studio:'Indigo Lane',box:720000,poster:'https://picsum.photos/seed/f4/300/450',cast:['Meera Nair'],synopsis:'A poetic look at the city through a street photographer.'},
+      {id:5,title:'Action Protocol',genre:'Action',release:'2025-06-05',studio:'ThunderBolt',box:201200000,poster:'https://picsum.photos/seed/f5/300/450',cast:['Arjun Mehta'],'synopsis':'Explosions and heists across five countries.'},
+      {id:6,title:'Laugh Track',genre:'Comedy',release:'2025-10-01',studio:'LightHouse',box:0,poster:'https://picsum.photos/seed/f6/300/450',cast:['Ritu Kapoor','Samir Gill'],synopsis:'A stand-up comedian faces their fears.'}
+    ];
+
+    // Utility: format currency (INR)
+    function fmt(n){return '₹ '+n.toLocaleString('en-IN')}
+
+    // Populate table
+    const tbody = document.querySelector('#moviesTable tbody');
+    const totalCount = document.getElementById('totalCount');
+    const visibleCount = document.getElementById('visibleCount');
+    totalCount.textContent = movies.length;
+
+    function renderTable(list){
+      tbody.innerHTML='';
+      list.forEach(m=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML=`
+          <td><strong>${m.title}</strong><div class="small">${m.cast.join(', ')}</div></td>
+          <td>${m.genre}</td>
+          <td>${m.release}</td>
+          <td>${m.studio}</td>
+          <td>${fmt(m.box)}</td>
+          <td><button class="pill" onclick='showMovie(${m.id})'>Details</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+      visibleCount.textContent = list.length;
+    }
+
+    renderTable(movies);
+
+    // Simple charts
+    const boxCtx = document.getElementById('boxChart').getContext('2d');
+    const labelWeeks = Array.from({length:12},(_,i)=>`W-${12-i}`);
+    const boxData = Array.from({length:12},()=>Math.floor(Math.random()*60+20)); // fake crores
+    new Chart(boxCtx,{
+      type:'line',
+      data:{labels:labelWeeks,datasets:[{label:'Box Office (crores)',data:boxData,fill:true,tension:0.3}]},
+      options:{scales:{y:{beginAtZero:true}},plugins:{legend:{display:false}}}
+    });
+
+    // Genre donut
+    const genres = {};
+    movies.forEach(m=>genres[m.genre]=(genres[m.genre]||0)+1);
+    const geoCtx = document.getElementById('genreChart').getContext('2d');
+    new Chart(geoCtx,{
+      type:'doughnut',
+      data:{labels:Object.keys(genres),datasets:[{data:Object.values(genres)}]},
+      options:{plugins:{legend:{position:'bottom'}}}
+    });
+
+    // search/filter
+    document.getElementById('tableFilter').addEventListener('input',e=>{
+      const v=e.target.value.toLowerCase();
+      const filtered = movies.filter(m=>m.title.toLowerCase().includes(v)||m.cast.join(' ').toLowerCase().includes(v)||m.studio.toLowerCase().includes(v));
+      renderTable(filtered);
+    });
+
+    document.getElementById('globalSearch').addEventListener('input',e=>{
+      const v=e.target.value.toLowerCase();
+      const filtered = movies.filter(m=>m.title.toLowerCase().includes(v)||m.cast.join(' ').toLowerCase().includes(v));
+      renderTable(filtered);
+    });
+
+    // Navigation
+    document.querySelectorAll('nav .nav-item').forEach(item=>{
+      item.addEventListener('click',()=>{
+        document.querySelectorAll('nav .nav-item').forEach(i=>i.classList.remove('active'));
+        item.classList.add('active');
+        // simple section switch (for demo we only have overview)
+        const section = item.dataset.section;
+        if(section!=='overview') alert('This demo only includes Overview. Replace with API-driven pages for full app.');
+      })
+    });
+
+    // Modal
+    function showMovie(id){
+      const m = movies.find(x=>x.id===id);
+      if(!m) return;
+      document.getElementById('modalTitle').textContent = m.title;
+      document.getElementById('modalPoster').style.backgroundImage = `url(${m.poster})`;
+      document.getElementById('modalInfo').innerHTML = `<div><strong>Genre:</strong> ${m.genre}</div><div class="small">Studio: ${m.studio} · Release: ${m.release}</div><div style="margin-top:8px"><strong>Box Office:</strong> ${fmt(m.box)}</div>`;
+      document.getElementById('modalCast').textContent = m.cast.join(', ');
+      document.getElementById('modalSynopsis').textContent = m.synopsis || '—';
+      document.getElementById('movieModal').classList.add('show');
+    }
+    window.showMovie = showMovie; // expose for inline handlers
+    function closeModal(){document.getElementById('movieModal').classList.remove('show')}
+    window.closeModal = closeModal;
+
+    // Filters (sidebar)
+    window.setFilter = function(type){
+      let list = movies.slice();
+      if(type==='released') list = list.filter(m => new Date(m.release) <= new Date());
+      if(type==='upcoming') list = list.filter(m => new Date(m.release) > new Date());
+      if(type==='indie') list = list.filter(m => m.genre.toLowerCase().includes('indie'));
+      renderTable(list);
+    }
+
+    // Add movie (simple prompt demo)
+    document.getElementById('addMovieBtn').addEventListener('click',()=>{
+      const title = prompt('Movie title');
+      if(!title) return;
+      const id = movies.length+1;
+      movies.push({id,title,genre:'Indie',release:new Date().toISOString().slice(0,10),studio:'Self',box:0,poster:'https://picsum.photos/seed/new/'+Math.floor(Math.random()*1000)+'/300/450',cast:[],synopsis:''});
+      renderTable(movies);
+      alert('Added '+title+' (demo only — no backend)');
+    });
+
+    // initial summary values
+    (function initSummary(){
+      const totalBox = movies.reduce((s,m)=>s+m.box,0);
+      document.getElementById('todayBox').textContent = fmt(Math.floor(totalBox*0.03));
+      document.getElementById('topMovie').textContent = movies.sort((a,b)=>b.box-a.box)[0].title;
+      document.getElementById('upcomingCount').textContent = movies.filter(m=>new Date(m.release)>new Date()).length;
+    })();
+  </script>
+</body>
+</html>
+
